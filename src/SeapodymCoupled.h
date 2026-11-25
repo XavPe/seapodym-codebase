@@ -58,6 +58,8 @@ friend class tag_release;
 
 	int EditRunCoupled(const char* parfile);
 	void prerun_model();
+	// Only explicit simulation in seapodym_clte enables these DYM outputs.
+	void enable_habitat_dym_output() { habitat_dym_output = true; }
 	// Enabled only by the native AAT branch, never by optimization or -s.
 	void enable_aat_rejections() { aat_rejection_enabled = true; }
 	const aat::ZeroHabitatEvent& get_aat_rejection() const { return aat_rejection; }
@@ -87,6 +89,7 @@ friend class tag_release;
 	double get_crit(){return param->crit;}
 
 private:
+	bool habitat_dym_output = false;
 	bool aat_rejection_enabled = false;
 	aat::ZeroHabitatEvent aat_rejection;
 	double dnum1, t_yrdd;

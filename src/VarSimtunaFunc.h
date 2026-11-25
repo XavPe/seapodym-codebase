@@ -41,7 +41,7 @@ public:
 	void Average_currents(VarParamCoupled& param, VarMatrices& mat, const PMap& map, int age, const int t_count, const int pop_built);
 	void Average_currents_comp(VarParamCoupled& param, VarMatrices& mat, const PMap& map, const int age, const int t);
 	double Tmean_comp(VarParamCoupled& param, VarMatrices& mat, const PMap& map, const int sp, const int age, const int t);
-	void Feeding_Habitat(VarParamCoupled& param, VarMatrices& mat, const PMap& map, dvar_matrix& Ha, int sp, int age, const int jday, const int t_count, const int migration_flag);
+	void Feeding_Habitat(VarParamCoupled& param, VarMatrices& mat, const PMap& map, dvar_matrix& Ha, int sp, int age, const int jday, const int t_count, const int migration_flag, dmatrix* feeding_only = nullptr);
 	void F_scaling_comp(VarParamCoupled& param, VarMatrices& mat, const PMap& map, const int sp, const int t);
 	void Hf_comp(VarParamCoupled& param, VarMatrices& mat, const PMap& map, dvar_matrix& Hf, const int sp, const int age, const int jday, const int t);
 	void Feeding_Habitat_Index(VarParamCoupled& param, VarMatrices& mat, const PMap& map, dvar_matrix& Ha, int sp, int age, const int jday, const int t_count);

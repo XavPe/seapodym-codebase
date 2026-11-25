@@ -17,10 +17,12 @@ double f_accessibility_layer(const double O2, const double T, double temp_age, d
 double sigma_hss_comp(double temp_age, double temp_max, const int age, const int jday);
 
 
-void VarSimtunaFunc::Feeding_Habitat(VarParamCoupled& param, VarMatrices& mat, const PMap& map, dvar_matrix& Ha, int sp, int age, const int jday, const int t_count, const int migration_flag)
+void VarSimtunaFunc::Feeding_Habitat(VarParamCoupled& param, VarMatrices& mat, const PMap& map, dvar_matrix& Ha, int sp, int age, const int jday, const int t_count, const int migration_flag, dmatrix* feeding_only)
 {
 	
 	Feeding_Habitat_Index(param,mat,map,Ha,sp,age,jday,t_count);
+	if (feeding_only != nullptr)
+		*feeding_only = value(Ha);
 
 	if (migration_flag){
 	

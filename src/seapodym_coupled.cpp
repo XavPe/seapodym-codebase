@@ -60,6 +60,8 @@ int seapodym_coupled(const char* parfile, Cmdopt* cmdopt)
 
 	//Main model class instance
 	SeapodymCoupled sc(parfile);
+	if (cmdopt->cmp_regime == 0)
+		sc.enable_habitat_dym_output();
 	
 	//Initialize variable parametres
 	const int nvar = sc.nvarcalc();

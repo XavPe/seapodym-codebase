@@ -1,4 +1,6 @@
 #include "SeapodymCoupled.h"
+#include <utility>
+#include <vector>
 
 void SeapodymCoupled::prerun_model()
 {
@@ -170,6 +172,66 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 	}
 	//Simulation FLAGS
 	bool tags_only = param->tags_only;
+
+    // Select physical cohorts where the existing loop computes a new habitat.
+    // Historical Ha_first_maturity and Ha_oldest are already written by WriteOutput.
+    struct HabitatFields {
+        std::vector<std::pair<int, std::string>> feeding;
+        std::vector<std::pair<int, std::string>> adult;
+        std::string spawning, juvenile;
+    };
+    const bool export_habitats = habitat_dym_output && writeoutputfiles && !param->gcalc() && !tags_only;
+    std::vector<HabitatFields> habitat_fields;
+    dmatrix feeding_only;
+    if (export_habitats) {
+        habitat_fields.resize(nb_species);
+        feeding_only.allocate(map.imin1, map.imax1, map.jinf1, map.jsup1);
+        const auto name = [&](int sp, const char* label) {
+            return param->sp_name[sp] + "_" + label + ".dym";
+        };
+        const auto initialize = [&](const std::string& file) {
+            WriteAVariableDym(value(Habitat), file, true);
+        };
+        for (int sp = 0; sp < nb_species; ++sp) {
+            auto& fields = habitat_fields[sp];
+            fields.spawning = name(sp, "Hs");
+            fields.juvenile = name(sp, "Hj");
+            initialize(fields.spawning);
+            initialize(fields.juvenile);
+            std::vector<int> groups;
+            int mature = -1;
+            const int first = param->sp_nb_cohort_lv[sp] + param->sp_nb_cohort_jv[sp];
+            for (int age = first; age < first + param->sp_nb_cohort_ad[sp]; ++age) {
+                if (param->age_compute_habitat[sp][age] == param->age_compute_habitat[sp][age-1])
+                    continue;
+                groups.push_back(age);
+                if (mature < 0 && age >= param->age_mature[sp])
+                    mature = age;
+            }
+            const auto add = [&](std::vector<std::pair<int, std::string>>& list, int age, const char* label) {
+                if (age >= 0) {
+                    list.emplace_back(age, name(sp, label));
+                    initialize(list.back().second);
+                    std::cout << "Habitat DYM: " << list.back().second << " (cohort index " << age << ")\n";
+                }
+            };
+            if (!groups.empty()) {
+                const int penultimate = groups.size() >= 2 ? groups[groups.size()-2] : -1;
+                add(fields.feeding, groups.front(), "Hf_first");
+                add(fields.feeding, mature, "Hf_first_mature");
+                add(fields.feeding, penultimate, "Hf_penultimate");
+                add(fields.feeding, groups.back(), "Hf_oldest");
+                if (param->seasonal_migrations[sp]) {
+                    add(fields.adult, mature, "Ha_first_mature");
+                    if (penultimate >= param->age_mature[sp])
+                        add(fields.adult, penultimate, "Ha_penultimate");
+                }
+            }
+        }
+    }
+    const auto save_habitat = [&](const std::string& file, const dmatrix& field) {
+        rw.SaveDymFile(map, mat, param->strdir_output + file, field, param->nlong, param->nlat);
+    };
 	int spop0 = 0;
 	int mortality_off = 0;
 	if (tags_only) {
@@ -368,6 +430,10 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 			if (!tags_only)
 				func.Spawning_Habitat(*param, mat, map, Spawning_Habitat, 1.0, sp, tcur, jday);
 
+			const bool save_habitats_now = export_habitats && t_count > nbt_building;
+			if (save_habitats_now)
+				save_habitat(habitat_fields[sp].spawning, value(Spawning_Habitat));
+
 			//2.1.2 Transport and mortality of larvae (always one age class)	
 			for (int n=0; n<param->sp_nb_cohort_lv[sp]; n++){
 				double mean_age = mean_age_cohort[sp][age]; 
@@ -397,6 +463,9 @@ Mortality.initialize();
 				} else 
 					func.Juvenile_Habitat(*param, mat, map, Habitat, sp, tcur);
 			}
+
+			if (save_habitats_now)
+				save_habitat(habitat_fields[sp].juvenile, value(Habitat));
 
 			//2.2.2 Transport and mortality of juvenile age classes	
 			for (int n=0; n<param->sp_nb_cohort_jv[sp]; n++){			
@@ -461,8 +530,22 @@ Mortality.initialize();
 					if (age>=param->age_mature[sp] && param->seasonal_migrations[sp]) migration_flag = 1;
 
 					if (param->age_compute_habitat[sp][age]!=param->age_compute_habitat[sp][age-1]) {
-						if (!tags_only || tags_age_habitat(age))
-							func.Feeding_Habitat(*param,mat,map,Habitat,sp,age,jday,tcur,migration_flag);
+                        if (!tags_only || tags_age_habitat(age)) {
+                            dmatrix* feeding_frame = nullptr;
+                            if (save_habitats_now)
+                                for (const auto& field : habitat_fields[sp].feeding)
+                                    if (field.first == age)
+                                        feeding_frame = &feeding_only;
+                            func.Feeding_Habitat(*param,mat,map,Habitat,sp,age,jday,tcur,migration_flag,feeding_frame);
+                            if (save_habitats_now) {
+                                for (const auto& field : habitat_fields[sp].feeding)
+                                    if (field.first == age)
+                                        save_habitat(field.second, feeding_only);
+                                for (const auto& field : habitat_fields[sp].adult)
+                                    if (field.first == age)
+                                        save_habitat(field.second, value(Habitat));
+                            }
+                        }
 					}
 					double mean_age = mean_age_cohort[sp][age];
 
