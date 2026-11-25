@@ -289,6 +289,33 @@ void CParam::afcoef(const double lon, const double lat, dmatrix& a, int& ki, int
 }
 
 
+///Selectivity type 5, sigmoid with linear decline, before normalisation: the sigmoid of type 2 times
+///1 - k*(L - Ld) beyond the hinge Ld (decline_length), where k is the decline per cm (right_asymptote).
+///The hinge is smoothed over sld_tau cm (softplus) and the result is floored smoothly at 0, so the
+///function and its derivatives are continuous; selectivity_comp normalises it to a maximum of 1.
+const double sld_tau = 3.0;	//smoothing length of the hinge, cm
+const double sld_eps = 0.02;	//smoothing of the floor at 0
+double sigmoid_linear_decline(const double L, const double a, const double L50, const double k, const double Ld)
+{
+	const double sig = 1.0/(1.0+exp(a*(L50-L)));
+	const double d   = 1.0 - k*sld_tau*log1p(exp((L-Ld)/sld_tau));
+	return sig*sld_eps*log1p(exp(d/sld_eps));
+}
+
+///Partial derivatives of sigmoid_linear_decline w.r.t. a, L50 and k
+void dfsigmoid_linear_decline(double& da, double& dL50, double& dk, const double L, const double a, const double L50, const double k, const double Ld)
+{
+	const double sig = 1.0/(1.0+exp(a*(L50-L)));
+	const double sp  = sld_tau*log1p(exp((L-Ld)/sld_tau));
+	const double d   = 1.0 - k*sp;
+	const double d0  = sld_eps*log1p(exp(d/sld_eps));
+	const double g   = 1.0/(1.0+exp(-d/sld_eps));	//d(d0)/d(d)
+	const double dsig= sig*(1.0-sig);
+	da   = (L-L50)*dsig*d0;
+	dL50 = -a*dsig*d0;
+	dk   = -sig*g*sp;
+}
+
 double CParam::selectivity_comp(const int sp, const int age, const int f, const int k/*, const int step_count*/)
 {
 	double selectivity = 0;
@@ -313,6 +340,15 @@ double CParam::selectivity_comp(const int sp, const int age, const int f, const 
 				selectivity = (1-s_asympt_sp_fishery(sp,k))*exp(-pow(length(sp,age)-selected_length,2)/sigma_sq)+s_asympt_sp_fishery(sp,k);
 
 			break;
+
+		case 5:{//sigmoid with linear decline, normalised to a maximum of 1 over the age classes
+			const double a = s_slope_sp_fishery(sp,k), sk = s_asympt_sp_fishery(sp,k), Ld = s_decline_length[f];
+			double smax = 0;
+			for (int n = length[sp].indexmin(); n <= length[sp].indexmax(); n++)
+				smax = max(smax, sigmoid_linear_decline(length(sp,n), a, selected_length, sk, Ld));
+			selectivity = sigmoid_linear_decline(length(sp,age), a, selected_length, sk, Ld)/smax;
+			break;
+		}
 
 		case 4://two-modal Gaussian
 			const double s_length1 = selected_length;

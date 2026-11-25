@@ -352,6 +352,8 @@ public:
 	DMATRIX q_sp_fishery;		// catchability by species and fishery [sp][sp_unit_age_class[sp]]
 	dvector q_slope_fishery; // catchability slope by species and fishery [sp][sp_unit_age_class[sp]]
 	ivector s_func_type;
+	dvector s_decline_length;	// selectivity type 5 (sigmoid with linear decline): decline_length by fishery (cm), the hinge of the
+					// linear decline of slope right_asymptote; smoothed, so the decline can begin at shorter lengths
 	DMATRIX s_slope_sp_fishery; 	// selectivity slope coefficient for species and fishery [sp][nb_fishery]
 	DMATRIX s_length_sp_fishery; 	// selectivity threshold coefficient for species and fishery [sp][nb_fishery]
 	DMATRIX s_asympt_sp_fishery; 	// selectivity asymmetric Gaussian second sigma [sp][nb_fishery]

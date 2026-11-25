@@ -34,7 +34,7 @@ void CCalpop::Precalrec_total_mortality_comp(const PMap& map, VarParamCoupled& p
 			if (param.s_func_type[f]>1){
 				//Slength:
 				mat.dvarsU = param.dvarsSlength_sp_fishery[sp][k];
-				if (param.s_func_type[f]==3)
+				if (param.s_func_type[f]==3 || param.s_func_type[f]==5)
 					//Sasympt:
 					mat.dvarsV = param.dvarsSasympt_sp_fishery[sp][k];
 			}

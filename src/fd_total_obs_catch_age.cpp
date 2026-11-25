@@ -33,7 +33,7 @@ void CCalpop::Total_obs_catch_age_comp(const PMap& map, VarParamCoupled& param, 
 					//Slength:
 					//mat.dvarsU = param.dvarsSlength_sp_fishery[sp][k];
 					Slen = param.dvarsSlength_sp_fishery[sp][k];
-					if (param.s_func_type[f]==3){
+					if (param.s_func_type[f]==3 || param.s_func_type[f]==5){
 						//Sasympt:
 						Sasympt = param.dvarsSasympt_sp_fishery[sp][k];
 					}

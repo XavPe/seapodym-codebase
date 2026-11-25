@@ -1685,6 +1685,17 @@ bool VarParamCoupled::read(const string& parfile)
 		s_func_type.allocate(0,nb_fishery-1);
 		for (int f = 0; f < nb_fishery; f++)
 			s_func_type[f] = doc.getInteger(string("/s_sp_fishery/") + list_fishery_name[f]+string("/function_type"), "value");
+		//selectivity type 5 (sigmoid with linear decline): fixed decline_length (cm) by fishery
+		s_decline_length.allocate(0,nb_fishery-1);
+		s_decline_length.initialize();
+		for (int f = 0; f < nb_fishery; f++)
+			if (s_func_type[f]==5){
+				if (doc.get(string("/s_sp_fishery/") + list_fishery_name[f]+string("/decline_length"), "value").empty()){
+					cerr << "ERROR: selectivity function_type 5 of fishery " << list_fishery_name[f] << " requires <decline_length value=\"...\"/>" << endl;
+					exit(1);
+				}
+				s_decline_length[f] = doc.getDouble(string("/s_sp_fishery/") + list_fishery_name[f]+string("/decline_length"), "value");
+			}
 
 		s_slope_sp_fishery.allocate(0, nb_species - 1);
 		s_length_sp_fishery.allocate(0, nb_species - 1);

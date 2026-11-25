@@ -3,6 +3,9 @@
 ///Adjoint code for selectivity functions (Param class)
 ///Forward functions are in Param.cpp
 
+double sigmoid_linear_decline(const double L, const double a, const double L50, const double k, const double Ld);
+void dfsigmoid_linear_decline(double& da, double& dL50, double& dk, const double L, const double a, const double L50, const double k, const double Ld);
+
 void CParam::dfselectivity(double& dfslope, double& dflength, double& dfasympt, const int sp, const int age, const int f, const int k)
 {
 	const double s_slope = s_slope_sp_fishery(sp,k);
@@ -44,6 +47,24 @@ void CParam::dfselectivity(double& dfslope, double& dflength, double& dfasympt, 
 				dfasympt = -g + 1;
 			}
 			break;
+		case 5:{//sigmoid with linear decline, normalised to a maximum of 1 (see selectivity_comp)
+			const double sl = s_length_sp_fishery(sp,k), sk = s_asympt_sp_fishery(sp,k), Ld = s_decline_length[f];
+			//age class of the maximum, as in the forward function
+			double smax = 0; int nmax = length[sp].indexmin();
+			for (int n = length[sp].indexmin(); n <= length[sp].indexmax(); n++){
+				const double s = sigmoid_linear_decline(length(sp,n), s_slope, sl, sk, Ld);
+				if (s > smax){ smax = s; nmax = n; }
+			}
+			const double r = sigmoid_linear_decline(l, s_slope, sl, sk, Ld);
+			double ra, rl, rk, ma, ml, mk;
+			dfsigmoid_linear_decline(ra, rl, rk, l, s_slope, sl, sk, Ld);
+			dfsigmoid_linear_decline(ma, ml, mk, length(sp,nmax), s_slope, sl, sk, Ld);
+			//selectivity = r/smax
+			dfslope  = (ra*smax - r*ma)/(smax*smax);
+			dflength = (rl*smax - r*ml)/(smax*smax);
+			dfasympt = (rk*smax - r*mk)/(smax*smax);
+			break;
+		}
 		case 4://two-modal Gaussian: not done yet!
 			const double sl1 = s_length_sp_fishery(sp,k);
 			const double sl2 = s_asympt_sp_fishery(sp,k);//temporal

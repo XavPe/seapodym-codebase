@@ -27,7 +27,7 @@ void CCalpop::Predicted_Catch_Fishery(const PMap& map, VarParamCoupled& param, V
 	if (param.s_func_type[f]>1){
 		//Slength:
 		mat.dvarsU = param.dvarsSlength_sp_fishery[sp][k];
-		if (param.s_func_type[f]==3)
+		if (param.s_func_type[f]==3 || param.s_func_type[f]==5)
 			Sasympt = param.dvarsSasympt_sp_fishery[sp][k];
 	}
 	//fishing areas of the effort cells on the grid, once for all age classes

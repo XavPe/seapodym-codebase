@@ -45,7 +45,7 @@ void CCalpop::Precalrec_total_mortality_comp(const PMap& map, VarParamCoupled& p
 			if (param.s_func_type[f]>1){
 				//Slength:
 				mat.dvarsU = param.dvarsSlength_sp_fishery[sp][k];
-				if (param.s_func_type[f]==3)
+				if (param.s_func_type[f]==3 || param.s_func_type[f]==5)
 					//Sasympt:
 					mat.dvarsV = param.dvarsSasympt_sp_fishery[sp][k];
 			}
@@ -197,7 +197,7 @@ void dv_total_mort_comp(void)
 				dfss(i,j)  += effort(i,j)*dfslope*ql*dfM(i,j);
 				if (s_func_type>1)
 					dfsl(i,j)  += effort(i,j)*dflength*ql*dfM(i,j);
-				if (s_func_type==3)
+				if (s_func_type==3 || s_func_type==5)
 					dfsa(i,j)  += effort(i,j)*dfasympt*ql*dfM(i,j);
 				dfM_pr(i,j)+= dfM(i,j);
 				dfM(i,j)    = 0.0;		

@@ -225,7 +225,7 @@ void dv_predicted_catch_fishery()
 		dfSslope  += dfslope*catchability*dfs_c;
 		if (s_func_type>1)
 			dfSlength += dflength*catchability*dfs_c;
-		if (s_func_type==3)
+		if (s_func_type==3 || s_func_type==5)
 			dfSasympt += dfasympt*catchability*dfs_c;
 		dfs_c = 0.0;
 
