@@ -5,6 +5,7 @@
 #include "Date.h"
 #include "NishikawaLike.h"
 #include "AatRunStatus.h"
+#include "CompensatedSum.h"
 
 /*!
 \brief The main simulation class
@@ -218,7 +219,7 @@ private:
 	dvariable like(const int sp, const int k, const int f, const int nobs);
 	
 	void Total_Pop_comp(dvar_matrix& total_pop, const int sp, const int jday, const int t_count);
-	void Total_Stock_comp(dvariable& total_stock, const int sp);
+	void Total_Stock_comp(dvariable& total_stock, seapodym_numeric::CompensatedSum& stock_sum, const int sp);
 	void SpawningBiomass_comp(dvar_matrix& total_pop, const int sp);
 
 	///void Age_class_survivals(dvar_matrix& N_a, const dmatrix N_a_1, const dmatrix Mort_a, const dmatrix Mort_a_1, const int nt_a, const int nt_a_1);

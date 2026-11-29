@@ -14,6 +14,7 @@
 
 static void append_regularization(std::ostream& out, const CParam& param)
 {
+    out << ",\"stock_summation\":\"" << (param.stock_summation_neumaier ? "neumaier" : "simple") << '"';
     out << ",\"regularization\":{\"upwind_mode\":\""
         << seapodym_upwind::mode_name(param.upwind_smoothing_mode)
         << "\",\"upwind_epsilon\":" << param.upwind_smoothing_epsilon

@@ -101,6 +101,7 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 	if (fd_adjoint_target>=0) fd_selected(1)=0.0;
 	dvariable likelihood = 0.0;
 	dvariable total_stock = 0.0;
+	seapodym_numeric::CompensatedSum stock_sum;
 	lflike_fishery.initialize();
 	clike_fishery.initialize();
 	//Reset model parameters:
@@ -644,7 +645,7 @@ Mortality.initialize();
 			}
 			//Compute total stock before the new recruitment (survival)
 			if (param->stock_like[sp] && t_count > nbt_building+nbstoskip)
-				Total_Stock_comp(total_stock, sp);
+				Total_Stock_comp(total_stock, stock_sum, sp);
 
 
 

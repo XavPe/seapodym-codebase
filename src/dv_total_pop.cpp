@@ -116,7 +116,7 @@ void SeapodymCoupled::SpawningBiomass_comp(dvar_matrix& total_pop, const int sp)
 	}
 } 
 
-void SeapodymCoupled::Total_Stock_comp(dvariable& total_stock, const int sp)
+void SeapodymCoupled::Total_Stock_comp(dvariable& total_stock, seapodym_numeric::CompensatedSum& stock_sum, const int sp)
 { 	
 	const double area = 1.852*deltaX*1.852*deltaY;
 	const double lonmin_stock_area = param->stock_lonmin[sp];
@@ -154,13 +154,18 @@ void SeapodymCoupled::Total_Stock_comp(dvariable& total_stock, const int sp)
 					double lat_corrected_area = area/ mat.lat_correction[j];
 
 					//Units of Total Stock = thous.mt
-					Total_Stock += 1e-3*value(mat.dvarDensity(sp,a,i,j)) * W_mt *
-						       lat_corrected_area/nbt;
+					const double term = 1e-3*value(mat.dvarDensity(sp,a,i,j)) * W_mt *
+					                    lat_corrected_area/nbt;
+					if (param->stock_summation_neumaier)
+						stock_sum.add(term);
+					else
+						Total_Stock += term;
 				}				 
 			}
 		}
 		//total_stock = nograd_assign(Total_Stock);//attn: nograd_assign doesn't work!
-		value(total_stock) = Total_Stock;//works!
+		// The reverse pass differentiates the mathematical sum.
+		value(total_stock) = param->stock_summation_neumaier ? stock_sum.value() : Total_Stock;
 			
 		save_identifier_string2((char*)"total_stock_begin");
 		mat.dvarDensity(sp,a).save_dvar_matrix_position();

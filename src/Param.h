@@ -100,6 +100,7 @@ public:
 	double spawning_like_weight;
 	double poisson_like_min_catch;
 	double  total_like;
+	bool stock_summation_neumaier = true;
 	int fdata_rm;
 
 	int     density_like_data;

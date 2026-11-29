@@ -40,6 +40,18 @@ bool VarParamCoupled::read(const string& parfile)
         deltaY = doc.getInteger("/deltaY", "value");
         deltaT = doc.getInteger("/deltaT", "value");
 
+
+	stock_summation_neumaier = true;
+	if (doc.has_element("/stock_summation")) {
+		const string mode = doc.get("/stock_summation", "value");
+		if (mode != "simple" && mode != "neumaier") {
+			cerr << "stock_summation/@value must be simple or neumaier" << endl;
+			return false;
+		}
+		stock_summation_neumaier = mode == "neumaier";
+	}
+	cout << "Stock summation: " << (stock_summation_neumaier ? "neumaier" : "simple") << endl;
+
 	const char* epsilon_source = "default";
 	upwind_smoothing_epsilon = 0.0;
 	upwind_smoothing_mode = seapodym_upwind::Mode::QuadraticC1;

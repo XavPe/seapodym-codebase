@@ -74,6 +74,7 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 	double stocklike = 0.0;
 	dvariable likelihood = 0.0;
 	dvariable total_stock = 0.0;
+	seapodym_numeric::CompensatedSum stock_sum;
 	//Reset model parameters:
 	reset(x);
 
@@ -492,7 +493,7 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 			}
 			//Compute total stock before the new recruitment (survival)
 			if (param->stock_like[sp] && t_count > nbt_building+nbstoskip)
-				Total_Stock_comp(total_stock, sp);
+				Total_Stock_comp(total_stock, stock_sum, sp);
 
 			//5. Compute spawning biomass (sum of young and adults density weighted by maturity-at-age)
 			if (!tags_only)
