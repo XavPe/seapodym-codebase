@@ -3,6 +3,8 @@
 #include "SaveTimeArea.h"
 #include "Numfunc.h"
 #include "Date.h"
+#include <iomanip>
+#include <vector>
 
 
 #ifdef _DEBUG
@@ -112,10 +114,21 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 		mean_fishery_cpue.initialize();
 		nrec_fishery.initialize();
 
-		int count_out_of_domain = 0;
-		ivector fisheries_out;
-		fisheries_out.allocate(0,nb_fishery-1);
-		fisheries_out.initialize();
+		struct RejectedCatch {
+			std::size_t lines = 0;
+			double quantity = 0.0;
+
+			void add(double input_catch) {
+				++lines;
+				quantity += input_catch;
+			}
+		};
+		struct FisheryRejections {
+			RejectedCatch masked_centre;
+			RejectedCatch domain_border;
+			RejectedCatch zero_effort;
+		};
+		std::vector<FisheryRejections> rejected(nb_fishery);
 
 		int rec = 0;
 		bool DataExist = false;
@@ -146,6 +159,7 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 
 					if (date >= start_fishing && date <= end_fishing){
 						DataExist = true;
+						const double input_catch = harv[sp];
 
 						//convert LL E units according to this parameter
 						eff *= param.eff_units_converter[f];
@@ -172,22 +186,24 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 
 						const int hr_x = (int)(freso/(2.0*deltaX));
 						const int hr_y = (int)(freso/(2.0*deltaY));
-						if ((i>hr_x && i+hr_x<nbi-1) && (j>hr_y && j+hr_y<nbj-1)){
-							if(map.carte(i,j) && eff){
-								SUM += harv[0];
-	
-								mean_fishery_cpue(f) += harv(0)/eff;
-								nrec_fishery(f)++;
-								frec_tmp[nrec_oceanmask].set_record(lon,lat,i,j,eff,harv[0]);
-								
-								if (numrec(f,yr,month)==0)
-									position(f,yr,month) = nrec_oceanmask;
-								nrec_oceanmask++;
-								numrec(f,yr,month)++;
-							}
+						const bool within_domain = (i>hr_x && i+hr_x<nbi-1) && (j>hr_y && j+hr_y<nbj-1);
+						if (!within_domain){
+							rejected[f].domain_border.add(input_catch);
+						} else if (!map.carte(i,j)){
+							rejected[f].masked_centre.add(input_catch);
+						} else if (!eff){
+							rejected[f].zero_effort.add(input_catch);
 						} else {
-							count_out_of_domain++;
-							fisheries_out[f] = 1;
+							SUM += harv[0];
+
+							mean_fishery_cpue(f) += harv(0)/eff;
+							nrec_fishery(f)++;
+							frec_tmp[nrec_oceanmask].set_record(lon,lat,i,j,eff,harv[0]);
+
+							if (numrec(f,yr,month)==0)
+								position(f,yr,month) = nrec_oceanmask;
+							nrec_oceanmask++;
+							numrec(f,yr,month)++;
 						}
 					}
 				}
@@ -195,18 +211,36 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 			}
 			rec++;
 		}
-		if (count_out_of_domain){
-			std::ostringstream ostr;
-			for (int f=0; f<nb_fishery; f++)
-				if (fisheries_out[f]){
-					if (ostr.str() == "")
-						ostr << param.list_fishery_name[f];
-					else	ostr << ", " << param.list_fishery_name[f];
-				}
+		std::size_t count_out_of_domain = 0;
+		std::ostringstream fisheries_out;
+		std::ostringstream report;
+		report << std::setprecision(12);
+		for (int f=0; f<nb_fishery; f++){
+			const FisheryRejections& rejected_fishery = rejected[f];
+			const auto& masked = rejected_fishery.masked_centre;
+			const auto& border = rejected_fishery.domain_border;
+			const auto& zero = rejected_fishery.zero_effort;
+			if (border.lines){
+				if (count_out_of_domain) fisheries_out << ", ";
+				fisheries_out << param.list_fishery_name[f];
+				count_out_of_domain += border.lines;
+			}
+			if (!(masked.lines || border.lines || zero.lines)) continue;
 
-			cout << endl << "WARNING: " << count_out_of_domain 
+			const char* units = param.fishery_catch_units[f] == 1 ? "t" : "individuals";
+			report << "  " << param.list_fishery_name[f]
+			       << " | land/masked centre: " << masked.lines << " lines, " << masked.quantity << ' ' << units
+			       << " | domain border: " << border.lines << " lines, " << border.quantity << ' ' << units
+			       << " | zero effort: " << zero.lines << " lines, " << zero.quantity << ' ' << units << '\n';
+		}
+		if (count_out_of_domain){
+			cout << endl << "WARNING: " << count_out_of_domain
 				<< " fishing records were NOT used because they are outside of model domain."
-				<< " They are in fisheries: " << ostr.str() << endl << endl;
+				<< " They are in fisheries: " << fisheries_out.str() << endl << endl;
+		}
+		if (report.tellp() > 0){
+			cout << endl << "WARNING: fishing records rejected at input (catch totals before time-step scaling):"
+				<< endl << report.str() << endl;
 		}
 
 		if (! DataExist && sum(param.mask_fishery_sp(sp))!=0){
