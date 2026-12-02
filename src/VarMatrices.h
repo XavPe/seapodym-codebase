@@ -126,7 +126,7 @@ public:
 			dvarCatch_est(sp).initialize();
 
 			for (int fleet = 0; fleet < fleetmax; fleet++) {
-				dvarCatch_est(sp, fleet).allocate(map.imin, map.imax, map.jinf, map.jsup);
+				dvarCatch_est(sp, fleet).allocate(1,map.carte.rowmax()-1,1,map.carte.colmax()-1);
 				dvarCatch_est(sp, fleet).initialize();
 			}
 		}

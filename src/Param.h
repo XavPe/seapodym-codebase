@@ -429,7 +429,9 @@ public:
 	
 	double f1_smooth(const double x);
 	double df1_smooth(const double x);
-	void afcoef(const double lon, const double lat, dmatrix& a, int& ki, int& kj, const int reso);
+	void afcoef(const double lon, const double lat, dmatrix& a, int& ki, int& kj, const int f);
+	void afcoef_at_resolution(double lon, double lat, dmatrix& a, int& ki, int& kj, double resolution);
+	double marine_fishing_fraction(const imatrix& mask, double lon, double lat, double resolution);
 
 	double selectivity_comp(const int sp, const int age, const int f, const int k);
 	//double selectivity_comp(const int sp, const int age, const int f, const int k, const int step_count);

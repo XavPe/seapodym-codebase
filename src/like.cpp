@@ -559,35 +559,20 @@ void mat2vect(const PMap& map, const dmatrix effort, const dmatrix catch_obs, dv
 	}
 
 	int n=0;
-	const int imin = map.imin; 
-	const int imax = map.imax;
-	for (int i = imin; i <= imax; i++){
-		const int jmin = map.jinf[i];
-		const int jmax = map.jsup[i];
-		for (int j = jmin ; j <= jmax; j++){
-			if (map.carte[i][j]){
-				if (catch_removal_fishery){
-					if (catch_obs(i,j)){
-						data_obs[n] = c_units*catch_obs(i,j);
-						data_est[n] = c_units*catch_est(i,j);
-						n++;
-					}
-				} else {
-					if (effort(i,j)){
-						if (!cpue){
-							data_obs[n] = c_units*catch_obs(i,j);
-							data_est[n] = c_units*catch_est(i,j);
-							n++;
-						} else {
-							data_obs[n] = c_units*catch_obs(i,j)/effort(i,j);
-							data_est[n] = c_units*catch_est(i,j)/effort(i,j);
-							n++;
-						}
-					}
-				}
+	for (int i=effort.rowmin(); i<=effort.rowmax(); ++i){
+		for (int j=effort(i).indexmin(); j<=effort(i).indexmax(); ++j){
+			if (catch_removal_fishery ? !(map.carte(i,j) && catch_obs(i,j)) : !effort(i,j))
+				continue;
+			if (cpue && !catch_removal_fishery){
+				data_obs[n] = c_units*catch_obs(i,j)/effort(i,j);
+				data_est[n] = c_units*catch_est(i,j)/effort(i,j);
+			} else {
+				data_obs[n] = c_units*catch_obs(i,j);
+				data_est[n] = c_units*catch_est(i,j);
 			}
+			++n;
 		}
-	}	
+	}
 }
 
 void LeastSquares(const dvector& data_obs, dvar_vector& data_est, dvariable& likelihood)

@@ -379,9 +379,9 @@ void CMatrices::createMatEffort(const PMap& map, int nbi, int nbj, int nb_fleet)
 	efflon.allocate(0, nb_fleet - 1);
 	efflat.allocate(0, nb_fleet - 1);
 	for (int f=0; f<nb_fleet; f++){
-		effort(f).allocate(map.imin,map.imax,map.jinf,map.jsup);
-		efflon(f).allocate(map.imin,map.imax,map.jinf,map.jsup);
-		efflat(f).allocate(map.imin,map.imax,map.jinf,map.jsup);
+		effort(f).allocate(1,map.carte.rowmax()-1,1,map.carte.colmax()-1);
+		efflon(f).allocate(1,map.carte.rowmax()-1,1,map.carte.colmax()-1);
+		efflat(f).allocate(1,map.carte.rowmax()-1,1,map.carte.colmax()-1);
 	}
 	effort.initialize();
 	efflon.initialize();
@@ -424,7 +424,7 @@ void CMatrices::createMatCatch(const PMap& map, int nbi, int nbj, int nb_species
 		catch_obs[sp].initialize();
 		for (int fleet = 0; fleet < fleetmax; fleet++){
 
- 			catch_obs[sp][fleet].allocate(map.imin, map.imax, map.jinf, map.jsup);
+ 			catch_obs[sp][fleet].allocate(1,map.carte.rowmax()-1,1,map.carte.colmax()-1);
 			catch_obs[sp][fleet].initialize();
 		}
 	}
@@ -440,7 +440,7 @@ void CMatrices::createMatCatch(const PMap& map, int nbi, int nbj, int nb_species
 
 		for (int fleet = 0; fleet < fleetmax; fleet++)
 		{
- 			catch_est[sp][fleet].allocate(map.imin, map.imax, map.jinf, map.jsup);
+ 			catch_est[sp][fleet].allocate(1,map.carte.rowmax()-1,1,map.carte.colmax()-1);
 			catch_est[sp][fleet].initialize();
 		}
 	}

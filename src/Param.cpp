@@ -247,6 +247,26 @@ double CParam::df1_smooth(const double x){
 }
 
 void CParam::afcoef(const double lon, const double lat, dmatrix& a, int& ki, int& kj, const int f)
+{
+	afcoef_at_resolution(lon, lat, a, ki, kj, fishery_reso(f));
+}
+
+double CParam::marine_fishing_fraction(const imatrix& mask, double lon, double lat, double resolution)
+{
+	const int nx = int(resolution*60.0/deltaX)+2;
+	const int ny = int(resolution*60.0/deltaY)+2;
+	dmatrix intersections(0,nx-1,0,ny-1);
+	int west, north;
+	afcoef_at_resolution(lon, lat, intersections, west, north, resolution);
+	double wet_area = 0.0;
+	for (int i=0; i<nx; ++i)
+		for (int j=0; j<ny; ++j)
+			if (intersections(i,j)>0.0 && mask(i+west,j+north))
+				wet_area += intersections(i,j);
+	return wet_area/(resolution*resolution);
+}
+
+void CParam::afcoef_at_resolution(double lon, double lat, dmatrix& a, int& ki, int& kj, double resolution)
 {// returns matrix of coefficients for the biomass aggregation over fishing reso*reso area
  // used in predicted_catch computation:
  //  |a(ki,kj) ...       | 
@@ -259,7 +279,7 @@ void CParam::afcoef(const double lon, const double lat, dmatrix& a, int& ki, int
  
 	a.initialize(); 
 	//coordinates of fishing area
-	const float reso = fishery_reso(f);
+	const float reso = resolution;
 	const float xw = lon-.5*reso;
 	const float yn = lat+.5*reso;
 	const float xe = lon+.5*reso;
@@ -281,7 +301,8 @@ void CParam::afcoef(const double lon, const double lat, dmatrix& a, int& ki, int
 			double xg = itolon(ii)+.5*deltaX/60.0;
 			dx = xg-x0;
 			if (ii==ie) dx = xe-x0;
-			a(ii-iw,jj-jn) = dx*dy;		
+			if (ii>=0 && ii<nbi && jj>=0 && jj<nbj)
+				a(ii-iw,jj-jn) = dx*dy;		
 			x0 = xg;
 		}
 		y0 = yg;

@@ -2,6 +2,7 @@
 
 void SeapodymCoupled::WriteOutput(int t, bool fishing)
 {
+	if (fishing) rw.project_masked_catch_for_output(*param,map,mat);
 	//Let's compute PP in three areas:
 	dvector sumPP(0,3); sumPP.initialize();
 	const double area = 1852*deltaX*1852*deltaY;

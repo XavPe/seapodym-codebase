@@ -215,6 +215,7 @@ public:
 	//void get_effort_rm(CParam& param, dmatrix& effort, const imatrix carte, const int f, int y, const int m);
 	void get_fishery_data(CParam& param, D3_ARRAY& effort, D4_ARRAY& catch_obs, int y, const int m);
 	void get_fishery_data(CParam& param, D3_ARRAY& effort, D4_ARRAY& catch_obs, D3_ARRAY& efflon, D3_ARRAY& efflat, int y, const int m);
+	void project_masked_catch_for_output(CParam& param, const PMap& map, CMatrices& mat);
 	void get_average_effort(CParam& param, D3_ARRAY& effort, D3_ARRAY& efflon, D3_ARRAY& efflat, const int nby, const int m);
 	void get_average_effort_rm(CParam& param, dmatrix& effort, const int f, const int nby, const int m);
 	void get_average_selectivity(PMap& map, CParam& param, dvector& swa, const ivector fisheries, const int nbf, const int nbt, const int nb_ages, const int sp, const int step_count);

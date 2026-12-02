@@ -17,11 +17,9 @@ void CCalpop::fishing_area_comp(const PMap& map, CParam& param, const dmatrix& e
 	int m = reso*60.0/param.deltaX+2;
 	int n = reso*60.0/param.deltaY+2;
 	dmatrix af(0,m-1,0,n-1);
-	for (int i = map.imin; i <= map.imax; i++){
-		const int jmin = map.jinf[i];
-		const int jmax = map.jsup[i];
-		for (int j = jmin; j <= jmax; j++){
-			if (map.carte(i,j) && effort(i,j)){
+	for (int i = effort.rowmin(); i <= effort.rowmax(); i++){
+		for (int j = effort(i).indexmin(); j <= effort(i).indexmax(); j++){
+			if (effort(i,j)){
 				fishing_area e;
 				e.i = i; e.j = j; e.effort = effort(i,j);
 				int ki = 0; int kj = 0;
@@ -36,7 +34,7 @@ void CCalpop::fishing_area_comp(const PMap& map, CParam& param, const dmatrix& e
 							e.afr += af(ii,jj)/cell_area_deg;
 							e.ii.push_back(ii+ki); e.jj.push_back(jj+kj); e.af.push_back(af(ii,jj));
 						}
-				fa.push_back(e);
+				if (e.afr>0.0) fa.push_back(e);
 			}
 		}
 	}

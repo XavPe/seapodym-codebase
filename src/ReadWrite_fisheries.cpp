@@ -4,6 +4,8 @@
 #include "Numfunc.h"
 #include "Date.h"
 #include <iomanip>
+#include <map>
+#include <tuple>
 #include <vector>
 
 
@@ -129,6 +131,14 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 			RejectedCatch zero_effort;
 		};
 		std::vector<FisheryRejections> rejected(nb_fishery);
+		struct CoastalRecords
+		{
+			RejectedCatch recovered, low_overlap;
+			double lowest_fraction = 1.0;
+		};
+		std::vector<CoastalRecords> coastal(nb_fishery);
+		std::map<std::tuple<float,float,float>,double> marine_fractions;
+		const double low_overlap_threshold = 0.25; // Diagnostic only.
 
 		int rec = 0;
 		bool DataExist = false;
@@ -187,13 +197,30 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 						const int hr_x = (int)(freso/(2.0*deltaX));
 						const int hr_y = (int)(freso/(2.0*deltaY));
 						const bool within_domain = (i>hr_x && i+hr_x<nbi-1) && (j>hr_y && j+hr_y<nbj-1);
+						double marine_fraction = 0.0;
+						if (within_domain){
+							if (!(freso>0.0) || !std::isfinite(freso)){
+								cerr << "Invalid fishing resolution for " << fishery_name << endl;
+								std::exit(EXIT_FAILURE);
+							}
+							const auto key = std::make_tuple(lon,lat,freso);
+							auto cached = marine_fractions.lower_bound(key);
+							if (cached==marine_fractions.end() || cached->first!=key)
+								cached = marine_fractions.emplace_hint(cached,key,param.marine_fishing_fraction(map.carte,lon,lat,freso));
+							marine_fraction = cached->second;
+						}
 						if (!within_domain){
 							rejected[f].domain_border.add(input_catch);
-						} else if (!map.carte(i,j)){
+						} else if (!(marine_fraction>0.0)){
 							rejected[f].masked_centre.add(input_catch);
 						} else if (!eff){
 							rejected[f].zero_effort.add(input_catch);
 						} else {
+							if (!map.carte(i,j)) coastal[f].recovered.add(input_catch);
+							if (marine_fraction<low_overlap_threshold){
+								coastal[f].low_overlap.add(input_catch);
+								coastal[f].lowest_fraction = std::min(coastal[f].lowest_fraction,marine_fraction);
+							}
 							SUM += harv[0];
 
 							mean_fishery_cpue(f) += harv(0)/eff;
@@ -210,6 +237,17 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 				k++;
 			}
 			rec++;
+		}
+		for (int f=0; f<nb_fishery; ++f){
+			const auto& rows = coastal[f];
+			const char* units = param.fishery_catch_units[f]==1 ? "t" : "individuals";
+			if (rows.recovered.lines)
+				cout << "Fishing records retained with masked centre: " << param.list_fishery_name[f]
+				     << " | " << rows.recovered.lines << " lines, " << rows.recovered.quantity << ' ' << units << endl;
+			if (rows.low_overlap.lines)
+				cout << "WARNING: fishing records with low marine overlap (<25%): " << param.list_fishery_name[f]
+				     << " | " << rows.low_overlap.lines << " lines, " << rows.low_overlap.quantity << ' ' << units
+				     << " | minimum " << 100.0*rows.lowest_fraction << "%" << endl;
 		}
 		std::size_t count_out_of_domain = 0;
 		std::ostringstream fisheries_out;
@@ -229,7 +267,7 @@ void CReadWrite::rtxt_fishery_data(CParam& param, const PMap& map, const int nbt
 
 			const char* units = param.fishery_catch_units[f] == 1 ? "t" : "individuals";
 			report << "  " << param.list_fishery_name[f]
-			       << " | land/masked centre: " << masked.lines << " lines, " << masked.quantity << ' ' << units
+			       << " | no marine overlap: " << masked.lines << " lines, " << masked.quantity << ' ' << units
 			       << " | domain border: " << border.lines << " lines, " << border.quantity << ' ' << units
 			       << " | zero effort: " << zero.lines << " lines, " << zero.quantity << ' ' << units << '\n';
 		}
@@ -374,11 +412,9 @@ void CReadWrite::degrade_fishery_reso(CParam& param, PMap& map, const int nbt, c
 							int i = param.lontoi(flon[fi]);
 							int j = param.lattoj(flat[fj]);
 
-							//NOTICE: some records may be lost if the C-cell center is on land
-							if (map.carte(i,j))
+							if (map.carte(i,j) || param.marine_fishing_fraction(map.carte,flon[fi],flat[fj],creso)>0.0)
 								unique_ij[fi+nflon*fj] = 1;
-							
-							if (map.carte(i,j)==0) { i = -1; count++;}
+							else { i = -1; count++; }
 							frec[p].change_coord(flon[fi],flat[fj],i,j);
 
 						}
@@ -474,7 +510,8 @@ void CReadWrite::set_effort_rm(CParam& param, PMap& map, const int nbt, const in
 					C = frec[p].get_catch();
 					double sumE = 0;
 					// if original resolution > model resolution
-					if (deltaX<fishery_reso(f) || deltaY<fishery_reso(f)){
+					if (deltaX<fishery_reso(f) || deltaY<fishery_reso(f)
+					    || !map.carte(param.lontoi(Elon),param.lattoj(Elat))){
 						int ki = 0; int kj = 0;
 						//this function returns area of fishing within one cell
 						param.afcoef(Elon,Elat, af, ki, kj, f);
@@ -612,7 +649,7 @@ void CReadWrite::set_frec_rm(CParam& param, const PMap& map, const int nbt, cons
 				for (int j=0; j<nbj-1; j++){
 					if (effort(i,j)){
 						// if original resolution > model resolution
-						if (deltaX<fishery_reso(f) || deltaY<fishery_reso(f)){
+						if (deltaX<fishery_reso(f) || deltaY<fishery_reso(f) || !map.carte(i,j)){
 							int ki = 0; int kj = 0;
 							//this function returns area of fishing within one cell
 							param.afcoef(Elon(i,j),Elat(i,j), af, ki, kj, f);
@@ -777,7 +814,7 @@ void CReadWrite::set_frec_rm_no_effort_fisheries(CParam& param, const PMap& map,
 				for (int j=0; j<nbj-1; j++){
 					if (effort(i,j)){
 						// if original resolution > model resolution
-						if ((deltaX<fishery_reso(f) || deltaY<fishery_reso(f)) 
+						if ((deltaX<fishery_reso(f) || deltaY<fishery_reso(f) || !map.carte(i,j)) 
 								&& param.mask_fishery_sp_no_effort[0][f]){//Attn: '0' for species!
 							int ki = 0; int kj = 0;
 							//this function returns area of fishing within one cell
@@ -889,6 +926,48 @@ void CReadWrite::get_fishery_data(CParam& param, D3_ARRAY& effort, D4_ARRAY& cat
 				efflat(f,i,j) = frec[p].get_efflat();
 				catch_obs(0,k,i,j) += frec[p].get_catch();
 			} k++;
+		}
+	}
+}
+
+// Project masked observation centres onto the wet grid for maps and output
+// totals only, after evaluating the likelihood at the original support.
+void CReadWrite::project_masked_catch_for_output(CParam& param, const PMap& map, CMatrices& mat)
+{
+	for (int sp=0; sp<param.get_nbspecies(); ++sp){
+		int k=0;
+		for (int f=0; f<param.get_nbfishery(); ++f){
+			if (!param.mask_fishery_sp[sp][f]) continue;
+			const int index = k++;
+			if (param.mask_fishery_sp_no_effort[sp][f]) continue;
+			auto& effort = mat.effort(f);
+			auto& observed = mat.catch_obs(sp,index);
+			auto& predicted = mat.catch_est(sp,index);
+			const double resolution = param.fishery_reso(f);
+			const int nx = int(resolution*60.0/param.deltaX)+2;
+			const int ny = int(resolution*60.0/param.deltaY)+2;
+			dmatrix af(0,nx-1,0,ny-1);
+			for (int i=effort.rowmin(); i<=effort.rowmax(); ++i){
+				for (int j=effort(i).indexmin(); j<=effort(i).indexmax(); ++j){
+					if (map.carte(i,j) || !effort(i,j)) continue;
+					int west, north;
+					param.afcoef(mat.efflon(f,i,j),mat.efflat(f,i,j),af,west,north,f);
+					double ocean = 0.0;
+					for (int x=0; x<nx; ++x)
+						for (int y=0; y<ny; ++y)
+							if (af(x,y)>0.0 && map.carte(x+west,y+north)) ocean += af(x,y);
+					if (!(ocean>0.0)) continue;
+					for (int x=0; x<nx; ++x)
+						for (int y=0; y<ny; ++y)
+							if (af(x,y)>0.0 && map.carte(x+west,y+north)){
+								const double weight = af(x,y)/ocean;
+								effort(x+west,y+north) += weight*effort(i,j);
+								observed(x+west,y+north) += weight*observed(i,j);
+								predicted(x+west,y+north) += weight*predicted(i,j);
+							}
+					effort(i,j) = observed(i,j) = predicted(i,j) = 0.0;
+				}
+			}
 		}
 	}
 }

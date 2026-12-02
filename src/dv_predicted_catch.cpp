@@ -111,8 +111,6 @@ void dv_predicted_catch_fishery()
 
 	const int s_func_type = param->s_func_type[f];
 
-	const int imax = map->imax;
-	const int imin = map->imin;
 	const int jmax = map->jmax;
 	const int jmin = map->jmin;
 
@@ -125,9 +123,9 @@ void dv_predicted_catch_fishery()
 	static std::vector<fishing_area> fa;
 	static int fa_f = -1, fa_year = -1, fa_month = -1;
 	if ((int)f != fa_f || (int)year != fa_year || (int)month != fa_month){
-		dmatrix effort(imin,imax,map->jinf,map->jsup);
-		dmatrix efflon(imin,imax,map->jinf,map->jsup);
-		dmatrix efflat(imin,imax,map->jinf,map->jsup);
+		dmatrix effort(1,param->get_nbi()-2,1,param->get_nbj()-2);
+		dmatrix efflon(1,param->get_nbi()-2,1,param->get_nbj()-2);
+		dmatrix efflat(1,param->get_nbi()-2,1,param->get_nbj()-2);
 		rw->get_effort_lonlat(*param, effort, efflon, efflat, f, year, month);
 		pop->fishing_area_comp(*map, *param, effort, efflon, efflat, f, fa);
 		fa_f = f; fa_year = year; fa_month = month;
