@@ -538,9 +538,9 @@ dvariable LFlike_robust(const d3_array LF_qtr_obs, dvar3_array& dvarLF_est, cons
 
 //if (0.5*log(twopi*(ksi+inv_I))<0){negterm -= 0.5*log(twopi*(ksi+inv_I)); ave_ksi += ksi; ave_inv_I += inv_I; nneg++;}
 
-				if (lf_est(a) != 0)
-					likelihood += 0.5*log(twopi*(ksi+inv_I)) +
-						      pow(lf_obs(a)-lf_est(a),2.0)/(2.0*tau*tau*(ksi+inv_I));
+				// Use all modeled length bins, including zero predictions, on a fixed support.
+				likelihood += 0.5*log(twopi*(ksi+inv_I)) +
+					      pow(lf_obs(a)-lf_est(a),2.0)/(2.0*tau*tau*(ksi+inv_I));
 			}
 		}
 	}	
