@@ -75,7 +75,7 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 	bool connectivity_comp = param->connectivity_comp;
 	int migration_flag = 0;
 	int step_count= 0;
-	int step_fishery_count= 0;
+	int next_fishery_step = 0;
 	int jday = 0; 
 	int nbstoskip = param->nbsteptoskip; // nb of time step to skip before computing likelihood
 
@@ -362,6 +362,9 @@ double SeapodymCoupled::OnRunCoupled(dvar_vector x, const bool writeoutputfiles)
 		//------------------------------------------------------------------------------//
 		//------------------------------------------------------------------------------//
 
+		// Use the same zero-based fishing step for catches, fluxes and mortality across species.
+		const int step_fishery_count = next_fishery_step;
+		if (fishing) ++next_fishery_step;
 		for (int sp=0; sp < nb_species; sp++){
 		
 			int elarvae_model = param->elarvae_model[sp];
@@ -500,7 +503,6 @@ Mortality.initialize();
 						k++;
 					}
 				}
-				step_fishery_count++;
 			}
 			if (fishing && param->fisheries_no_effort_exist(sp))
 				pop.Total_exploited_biomass_comp(map,*param,mat,sp,tcur);
