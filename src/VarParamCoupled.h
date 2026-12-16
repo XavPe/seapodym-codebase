@@ -83,6 +83,15 @@ public:
 		getparam();
 		doc.write(parfile);
 	}
+    // An absent option selects the legacy mode. An empty or repeated one is invalid.
+    std::string stage_option(const std::string& path) const {
+        if (!doc.has_element(path)) return "";
+        const std::string value = doc.get(path, "value");
+        if (value.empty() || doc.has_element(path + "[2]"))
+            throw std::runtime_error("Set " + path + " exactly once with a non-empty value");
+        return value;
+    }
+
 	bool get_doc_empty_status(const string name){
 		return doc.get(name).empty();
 	}

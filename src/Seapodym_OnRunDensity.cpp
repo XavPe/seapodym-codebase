@@ -1,11 +1,31 @@
 #include "SeapodymCoupled.h"
+#include "DensityStages.h"
+#include <iomanip>
 
 void update_density_like(dvar_matrix& Density_pred, const dmatrix density_input, const imatrix map_carte, const int nlon, const int nlat, const int nlon_input, const int nlat_input, dvariable& likelihood, const double weight);
 void SeapodymCoupled::prerun_model()
 {
 	OnRunFirstStep();
-	if (param->density_like_data)
-		ReadDensityAges();
+    try {
+        const auto stages = density_stage::groups(*param);
+        if (stages.enabled()) {
+            if (nbt_building != 0 || nbt_spinup_tuna != 0)
+                throw std::runtime_error("Staged density does not support spin-up");
+            density_stage::read_targets(*param, stages, nlon, nlat, nbt_start_series,
+                                        nbt_total, mat.zlevel, mat.density_input, map.carte);
+            nlon_input = nlon;
+            nlat_input = nlat;
+            cout << "DENSITY_OBJECTIVE mode=" << "equal"
+                 << " boundaries=" << stages.first << "," << stages.mature;
+            cout << endl;
+            return;
+        }
+    } catch (const std::runtime_error& error) {
+        cerr << "Density configuration: " << error.what() << endl;
+        std::exit(1);
+    }
+    if (param->density_like_data)
+        ReadDensityAges();
 	else
 		ReadBiomassDensity();
 }
@@ -93,7 +113,14 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
 	Spawning_Habitat.allocate(map.imin, map.imax, map.jinf, map.jsup);
 	Total_pop.allocate(map.imin, map.imax, map.jinf, map.jsup);
 
-	int ndim1 = nb_species;
+    const auto stages = density_stage::groups(*param);
+    long pairs = 0, nonpositive = 0;
+    dvar_vector stage_cost;
+    if (stages.enabled()) {
+        stage_cost.allocate(0, stages.count - 1);
+        stage_cost.initialize();
+    }
+    int ndim1 = stages.enabled() ? stages.count : nb_species;
 	if (param->density_like_data)
 		ndim1 = param->sp_nb_cohorts[0];
 
@@ -360,7 +387,8 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
 			} else {
 				Density_pred.initialize();
 				for (int age= a0_adult[sp]; age<aN_adult[sp]; age++){
-					Density_pred[sp] += mat.dvarDensity[sp][age]* param->weight[sp][age] * 0.001;
+                    const int group = stages.enabled() ? stages.index[age] : sp;
+                    Density_pred[group] += mat.dvarDensity[sp][age] * param->weight[sp][age] * 0.001;
 				}
 			}
 			
@@ -411,13 +439,33 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
 					//TTRACE(norm(value(Density_pred[age])),norm(mat.density_input(age,t_count)))
 					update_density_like(Density_pred[age], mat.density_input(age,t_count), map.carte, nlon, nlat, nlon_input, nlat_input, likelihood, param->density_like_weight);
 				}
-			} else 
-				update_density_like(Density_pred[0], mat.density_input(0,t_count), map.carte, nlon, nlat, nlon_input, nlat_input, likelihood, param->density_like_weight);
+            } else if (stages.enabled()) {
+                // The shared target fixes the support. A zero within a group is valid.
+                for (int i = 1; i <= nlon; ++i) {
+                    for (int j = 1; j <= nlat; ++j) {
+                        if (!map.carte[i][j] || mat.density_input(0,t_count,i,j) == 0.0) continue;
+                        double total = 0;
+                        for (int g = 0; g < stages.count; ++g) {
+                            const double y = mat.density_input(g+1,t_count,i,j);
+                            const dvariable prediction = Density_pred(g,i,j);
+                            stage_cost(g) += square(prediction - y);
+                            total += value(prediction);
+                        }
+                        ++pairs;
+                        if (total <= 0) ++nonpositive;
+                    }
+                }
+            } else
+                update_density_like(Density_pred[0], mat.density_input(0,t_count), map.carte, nlon, nlat, nlon_input, nlat_input, likelihood, param->density_like_weight);
 		}
 
 		if (writeoutputfiles){
-			if (!param->gcalc())	
-				ConsoleOutput(1,value(likelihood));
+            if (!param->gcalc()) {
+                double progress = value(likelihood);
+                for (int g = 0; g < stages.count; ++g)
+                    progress += value(stage_cost(g));
+                ConsoleOutput(1,progress);
+            }
 
 			dmatrix mat2d(0, nbi - 1, 0, nbj - 1);
                         mat2d.initialize();
@@ -425,6 +473,8 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
                                 for (int j=map.jinf[i] ; j<=map.jsup[i] ; j++){
                                         if (map.carte[i][j]){
                                                 mat2d(i-1,j-1) = value(Density_pred(0,i,j));
+                                                for (int g = 1; g < stages.count; ++g)
+                                                    mat2d(i-1,j-1) += value(Density_pred(g,i,j));
                                         }
                                 }
                         }
@@ -443,14 +493,35 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
 
 	} // end of simulation loop
 
-	param->total_like = value(likelihood);
+    if (stages.enabled()) {
+        if (pairs == 0) {
+            cerr << "No density targets on the scored dates" << endl;
+            std::exit(1);
+        }
+        const auto precision = cout.precision(17);
+        {
+            likelihood += stage_cost(0) + stage_cost(1);
+            cout << "DENSITY_STAGES young=" << value(stage_cost(0))
+                 << " adult=" << value(stage_cost(1)) << endl;
+        }
+        cout << "DENSITY_SUPPORT pairs=" << pairs << " nonpositive=" << nonpositive
+             << " cost=" << value(likelihood) - stocklike << " stock=" << stocklike << endl;
+        cout.precision(precision);
+    }
+    param->total_like = value(likelihood);
 	if (!param->scalc()){
 		likelihood += penalty;
 		cout << "end of forward run, likelihood: " << defaultfloat << value(likelihood)-value(penalty)-stocklike << " " << stocklike << endl;
 	}
 
 
-	return value(likelihood);
+    if (stages.enabled()) {
+        // Record the final dependent variable even when the penalty is disabled.
+        dvariable objective;
+        objective = likelihood;
+        return value(objective);
+    }
+    return value(likelihood);
 }
 
 //potentially to be moved to like.cpp
