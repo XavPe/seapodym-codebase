@@ -36,7 +36,7 @@ void SeapodymCoupled::OnRunFirstStep()
 	sumP = 0; 
 
 	for (int j=map.jmin;j<=map.jmax;j++){
-		double lat = param->lastlat(j);
+		double lat = param->jtolat(j);
 		mat.lastlat[j] = lat;
 		mat.lat_correction[j] = param->correction_lat(lat);
 		for (int jd=1; jd<=366; jd++){

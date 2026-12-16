@@ -19,10 +19,10 @@ void VarSimtunaFunc::Seasonal_switch_year_precomp(CParam& param, CMatrices& mat,
 
 	for (int i=1; i<=ndays; i++){
 		double Jday = i-1  + jday_maxDL - season_peak;
-		double lat = param.lastlat(map.jmin);
+		double lat = param.jtolat(map.jmin);
 		for (int j=map.jmin;j<=map.jmax;j++){
 
-			lat = param.lastlat(j);
+			lat = param.jtolat(j);
 			double DL  = daylength_comp(lat, Jday, pi)/24.0;
 			double dn_ratio = DL/(1.0-DL);
 

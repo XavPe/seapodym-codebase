@@ -136,10 +136,11 @@ double CParam::correction_lat(double lat)
 double CParam::cell_surface_area(int j)
 {
 //	const double pi = 3.14159265358979;
-	double lat = (double) (latitudeMax - (j*deltaY/60.0) + deltaY/120.0);
+	const double center = jtolat(j);
+	const double half_height = deltaY/120.0;
 	double R = 6378.1;//6371.0; //Radius of the Earth in km;
-	double Phi1 = lat*pi/180.0;
-	double Phi2 = (lat+deltaY/60.0)*pi/180.0;
+	const double Phi1 = (center-half_height)*pi/180.0;
+	const double Phi2 = (center+half_height)*pi/180.0;
 	double dx_radian = (deltaX/60.0)*pi/180;
 
 	double S = R*R*dx_radian*(sin(Phi2)-sin(Phi1));
@@ -148,7 +149,7 @@ double CParam::cell_surface_area(int j)
 }
 
 /////////////////////////////////////////////////////////
-// calcul de la latitude a l'indice j
+// Northern edge of row j. Use jtolat(j) for fields evaluated at the cell center.
 double CParam::lastlat(int j)
 {
 	double lastlat = (double) (latitudeMax - (j*deltaY/60.0) + deltaY/60.0);

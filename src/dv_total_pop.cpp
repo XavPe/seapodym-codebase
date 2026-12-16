@@ -228,8 +228,8 @@ void dv_total_stock_comp()
 	dvector lat_corrected_area(map->jmin,map->jmax);
 	lat_corrected_area.initialize();
 	for (int j=map->jmin;j<=map->jmax;j++){
-                double lastlat = param->lastlat(j);
-                lat_corrected_area[j] = area/param->correction_lat(lastlat);
+                const double center_lat = param->jtolat(j);
+                lat_corrected_area[j] = area/param->correction_lat(center_lat);
         }
 
 	double dfsum_ij = 0.0;

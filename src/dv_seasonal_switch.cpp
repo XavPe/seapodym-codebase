@@ -114,7 +114,7 @@ void dv_seasonal_switch_comp()
 	const int jmax = map->jmax;
 	for (int j = jmax; j >= jmin; j--){
 		//recompute
-		double lat = param->lastlat(j);
+		double lat = param->jtolat(j);
 		double DL  = daylength_comp(lat, Jday, pi)/24.0;
 		double dn_ratio = (DL)/(1.0-DL);
 

@@ -135,8 +135,8 @@ void dv_predicted_catch_fishery()
 	uu = mat->density_before(sp,t_count,age);
 
 	for (int j=jmin;j<=jmax;j++){
-		double lastlat = param->lastlat(j);
-		lat_correction[j] = param->correction_lat(lastlat);
+		const double center_lat = param->jtolat(j);
+		lat_correction[j] = param->correction_lat(center_lat);
 	}
 
 

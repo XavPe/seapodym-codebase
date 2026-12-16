@@ -384,8 +384,8 @@ void CCalpop::Recomp_DEF_UV_coef(const PMap& map, CParam& param, CMatrices& mat,
 	DVECTOR lat_correction(map.jmin,map.jmax);
 	lat_correction.initialize();
         for (int j=map.jmin;j<=map.jmax;j++){
-                double lastlat = param.lastlat(j);
-                lat_correction[j] = param.correction_lat(lastlat);
+                const double center_lat = param.jtolat(j);
+                lat_correction[j] = param.correction_lat(center_lat);
         }
 
 	dmatrix diffusion_y;

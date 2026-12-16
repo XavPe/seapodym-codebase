@@ -174,8 +174,8 @@ void dv_total_mort_comp(void)
 	lat_correction.initialize();
 
 	for (int j=jmin;j<=jmax;j++){
-		double lastlat = param->lastlat(j);
-		lat_correction[j] = param->correction_lat(lastlat);
+		const double center_lat = param->jtolat(j);
+		lat_correction[j] = param->correction_lat(center_lat);
 	}
 //int use_zeu = param->use_vld;
 	for (int j = jmax; j >= jmin; j--){
