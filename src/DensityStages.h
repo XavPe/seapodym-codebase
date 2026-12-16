@@ -15,11 +15,13 @@ namespace density_stage {
 struct Groups {
     int count = 0;
     std::vector<int> index;
-    int first = -1, mature = -1;
+    int first = -1, mature = -1, old = -1;
+    double weight(double ss) const { return count == 3 ? 1.0/(3.0*ss) : 1.0; }
     bool enabled() const { return count != 0; }
     std::string suffix(int target) const {
         if (target == 0) return "";
         if (target == 1) return "_young";
+        if (count == 3) return target == 2 ? "_mature" : "_old";
         return "_adult";
     }
 };
@@ -34,12 +36,12 @@ Groups groups(Param& p) {
         !p.stage_option("/density_biomass3_weight").empty() ||
         !p.stage_option("/density_latitude_weight").empty())
         throw std::runtime_error("This build does not implement latitude or biomass penalties");
-    if (!limit.empty())
+    if (!limit.empty() && mode != "relative3")
         throw std::runtime_error("density_old_min_days requires relative3");
     if (mode.empty()) return result;
-    if (mode != "equal")
-        throw std::runtime_error("density_likelihood_stages must be equal");
-    result.count = 2;
+    if (mode != "equal" && mode != "relative3")
+        throw std::runtime_error("density_likelihood_stages must be equal or relative3");
+    result.count = mode == "relative3" ? 3 : 2;
     if (p.density_like_data || !p.flag_no_fishing || p.get_nbspecies() != 1 || p.deltaT != 30)
         throw std::runtime_error("Staged density needs data=0, one species, F0 and a 30-day model step");
 
@@ -56,6 +58,24 @@ Groups groups(Param& p) {
     }
     if (result.mature < 0 || std::find(result.index.begin(), result.index.end(), 0) == result.index.end())
         throw std::runtime_error("Need both young and adult cohorts");
+    if (result.count == 3) {
+        if (limit.empty() || limit.size() > 9 || limit.find_first_not_of("0123456789") != std::string::npos)
+            throw std::runtime_error("relative3 needs an integer density_old_min_days");
+        const int days = std::stoi(limit);
+        long long lower = 0;
+        // Day zero is the start of the first larval class, even for a multi-class larval stage.
+        for (int a = 0; a < n; ++a) {
+            if (lower == days) result.old = a;
+            lower += static_cast<long long>(p.sp_unit_cohort[0][a]) * p.deltaT;
+        }
+        if (result.old <= result.mature)
+            throw std::runtime_error("density_old_min_days must start a cohort after first maturity");
+        for (int a = result.old; a < n; ++a) {
+            if (result.index[a] != 1)
+                throw std::runtime_error("Old cohorts must have maturity >= 0.5");
+            result.index[a] = 2;
+        }
+    }
     return result;
 }
 

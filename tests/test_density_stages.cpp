@@ -55,5 +55,23 @@ int main() {
     p.configure(11, 2, 4, 2);
     assert(density_stage::groups(p).mature == 4);
     p.configure(11, 2, 11, 2); reject(p);
-    std::cout << "equal: OK\n";
+    p.configure(50, 1, 18, 3);
+    p.mode = "relative3";
+    reject(p);
+    for (const char* value : {"0", "1620", "2249", "2250x", "-1", "4500"}) {
+        p.limit = value;
+        reject(p);
+    }
+    p.limit = "2250";
+    g = density_stage::groups(p);
+    assert(g.count == 3 && g.old == 25 && g.index[24] == 1 && g.index[25] == 2);
+    assert(g.suffix(2) == "_mature" && g.suffix(3) == "_old");
+    assert(std::abs(6*g.weight(2)-1.0) < 1e-12);
+    p.configure(151, 3, 54, 1);
+    assert(density_stage::groups(p).old == 75);
+    p.configure(11, 2, 4, 2);
+    p.limit = "420";
+    assert(density_stage::groups(p).old == 7);
+    p.maturity_age[0][8] = 0.4; reject(p);
+    std::cout << "equal and relative3: OK\n";
 }

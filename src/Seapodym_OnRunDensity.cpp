@@ -15,8 +15,9 @@ void SeapodymCoupled::prerun_model()
                                         nbt_total, mat.zlevel, mat.density_input, map.carte);
             nlon_input = nlon;
             nlat_input = nlat;
-            cout << "DENSITY_OBJECTIVE mode=" << "equal"
+            cout << "DENSITY_OBJECTIVE mode=" << (stages.count == 3 ? "relative3" : "equal")
                  << " boundaries=" << stages.first << "," << stages.mature;
+            if (stages.count == 3) cout << "," << stages.old;
             cout << endl;
             return;
         }
@@ -116,6 +117,7 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
     const auto stages = density_stage::groups(*param);
     long pairs = 0, nonpositive = 0;
     dvar_vector stage_cost;
+    double reference_ss[3] = {};
     if (stages.enabled()) {
         stage_cost.allocate(0, stages.count - 1);
         stage_cost.initialize();
@@ -449,6 +451,7 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
                             const double y = mat.density_input(g+1,t_count,i,j);
                             const dvariable prediction = Density_pred(g,i,j);
                             stage_cost(g) += square(prediction - y);
+                            reference_ss[g] += y*y;
                             total += value(prediction);
                         }
                         ++pairs;
@@ -463,7 +466,8 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
             if (!param->gcalc()) {
                 double progress = value(likelihood);
                 for (int g = 0; g < stages.count; ++g)
-                    progress += value(stage_cost(g));
+                    if (stages.count == 2 || reference_ss[g] > 0)
+                        progress += value(stage_cost(g)) * stages.weight(reference_ss[g]);
                 ConsoleOutput(1,progress);
             }
 
@@ -499,7 +503,19 @@ double SeapodymCoupled::OnRunDensity(dvar_vector x, const bool writeoutputfiles)
             std::exit(1);
         }
         const auto precision = cout.precision(17);
-        {
+        if (stages.count == 3) {
+            cout << "DENSITY_RELATIVE3";
+            for (int g = 0; g < stages.count; ++g) {
+                if (!(reference_ss[g] > 0) || !std::isfinite(reference_ss[g])) {
+                    cerr << "Invalid relative3 denominator for group " << g << endl;
+                    std::exit(1);
+                }
+                likelihood += stage_cost(g) * stages.weight(reference_ss[g]);
+                cout << " q" << g << "=" << value(stage_cost(g)) / reference_ss[g]
+                     << " ss" << g << "=" << reference_ss[g];
+            }
+            cout << endl;
+        } else {
             likelihood += stage_cost(0) + stage_cost(1);
             cout << "DENSITY_STAGES young=" << value(stage_cost(0))
                  << " adult=" << value(stage_cost(1)) << endl;
