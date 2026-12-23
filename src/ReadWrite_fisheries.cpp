@@ -672,8 +672,8 @@ void CReadWrite::set_frec_rm(CParam& param, const PMap& map, const int nbt, cons
 										//for (int sp=0; sp<nb_species; sp++)
 										//	harv[sp] = rmf*Cobs(sp,i,j);	
 									
-										const int iilon	= param.itolon(ii+ki);			
-										const int jjlat	= param.jtolat(jj+kj);	
+										const double iilon	= param.itolon(ii+ki);
+										const double jjlat	= param.jtolat(jj+kj);
 										frec_tmp[nrec_oceanmask].set_record(iilon,jjlat,ii+ki,jj+kj,eff,harv);
 		
 										if (numrec(f,y,m)==0) //position to start reading
@@ -837,8 +837,8 @@ void CReadWrite::set_frec_rm_no_effort_fisheries(CParam& param, const PMap& map,
 									//	harv[sp] = rmf*Cobs(sp,i,j);	
 									double harv = rmf*Cobs(0,i,j);	
 									
-									const int iilon	= param.itolon(ii+ki);			
-									const int jjlat	= param.jtolat(jj+kj);		
+									const double iilon	= param.itolon(ii+ki);
+									const double jjlat	= param.jtolat(jj+kj);
 									//frec_tmp[nrec_oceanmask].create_catch(nb_species);	
 									frec_tmp[nrec_oceanmask].set_record(iilon,jjlat,ii+ki,jj+kj,eff,harv);
 
